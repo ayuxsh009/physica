@@ -1,0 +1,10 @@
+uint8 MODE_IDLE=0
+uint8 MODE_MANUAL=1
+uint8 MODE_AUTONOMOUS=2
+uint8 MODE_EXTERNAL=3
+
+uint8 mode
+---
+bool success
+uint8 previous_mode
+string message

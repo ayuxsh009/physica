@@ -1,0 +1,9 @@
+geometry_msgs/Pose2D[] waypoints
+bool loop
+---
+bool success
+uint32 completed
+string reason
+---
+uint32 current_index
+string state

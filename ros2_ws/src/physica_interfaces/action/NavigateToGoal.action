@@ -1,0 +1,10 @@
+geometry_msgs/Pose2D goal
+float32 tolerance
+---
+bool success
+string reason
+builtin_interfaces/Duration duration
+---
+float32 distance_remaining
+string state
+float32 path_length

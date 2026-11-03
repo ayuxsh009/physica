@@ -1,0 +1,9 @@
+# Internal: autonomy_node (A*) -> motion_controller (C++ path follower).
+nav_msgs/Path path
+float32 max_speed
+---
+bool success
+string reason
+---
+uint32 current_index
+float32 cross_track_error
