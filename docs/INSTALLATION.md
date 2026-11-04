@@ -220,6 +220,42 @@ Skip Part A. Follow Parts B–D unchanged. GPU: install the proprietary NVIDIA d
 
 ---
 
+## Part F — Fedora (or any non-Ubuntu Linux) via container
+
+ROS 2 Jazzy only ships packages for Ubuntu 24.04, so on Fedora the project runs inside the
+official ROS image with rootless podman (preinstalled on Fedora Workstation; docker also works).
+
+```bash
+cd ~/Desktop/Physica
+scripts/dev_container.sh          # once: creates "physica-dev" from ros:jazzy-ros-base and installs
+                                  # Gazebo Harmonic, ros2_control, OpenCV, FastAPI, ONNX Runtime (~3 GB)
+scripts/ros_shell.sh scripts/build.sh                      # build + test
+scripts/ros_shell.sh ros2 launch physica_bringup full.launch.py world:=arena headless:=true
+scripts/ros_shell.sh                                       # interactive shell, workspace sourced
+```
+
+After a reboot run `scripts/dev_container.sh` again (it just starts the existing container).
+`ros_shell.sh` execs into `physica-dev` if it is running, otherwise falls back to a throwaway
+container from `PHYSICA_IMAGE` (default `localhost/physica-dev:jazzy` if built, else
+`ros:jazzy-ros-base`).
+
+Why not `podman build -f docker/Containerfile`? Committing the ~2.5 GB layer needs 2–3× that in
+temporary space; on the development machine (7.5 GB free) it failed with "no space left on
+device". Installing into a running container avoids the commit. `docker/Containerfile` is kept for
+machines (and CI) with enough disk.
+
+The container uses host networking (DDS discovery, ports 7400/8000 reachable from the host
+browser) and disables SELinux relabelling of the checkout. Build artefacts in
+`ros2_ws/{build,install,log}` are owned by your user (rootless podman maps container root to you).
+
+Gazebo runs headless in the container (`headless:=true`, EGL software rendering via Mesa). A GUI
+would need the display socket and `/dev/dri` passed in; not set up (PLAN risk R15). The
+dashboard (http://localhost:8000) gives a 2D live view instead.
+
+The dashboard is built on the host with Node 22: `cd dashboard && npm ci && npm run build`.
+
+---
+
 ## Troubleshooting quick reference
 
 | Symptom | Fix |
@@ -231,3 +267,5 @@ Skip Part A. Follow Parts B–D unchanged. GPU: install the proprietary NVIDIA d
 | Gazebo GUI black/crash | See A4; or use headless mode |
 | Very slow `colcon build` | Repo is on `/mnt/...`; move it to `~/` |
 | Dashboard not reachable from Windows browser | Use `http://localhost:<port>`; enable `networkingMode=mirrored` |
+| Two runs disturb each other (odd latencies, duplicate action servers) | Use different `ROS_DOMAIN_ID`s; `scripts/ros_shell.sh scripts/stop_sim.sh` kills leftovers |
+| Python node uses ~100 % CPU in simulation | It runs with `use_sim_time:=true` and processes 250 Hz `/clock`; use wall time |

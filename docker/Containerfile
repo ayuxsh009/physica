@@ -1,0 +1,26 @@
+# Physica development / CI image: ROS 2 Jazzy + Gazebo Harmonic + project dependencies.
+#   podman build -t physica-dev:jazzy -f docker/Containerfile docker/
+FROM docker.io/library/ros:jazzy-ros-base
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ros-jazzy-ros-gz \
+      ros-jazzy-gz-ros2-control \
+      ros-jazzy-ros2-control ros-jazzy-ros2-controllers \
+      ros-jazzy-xacro ros-jazzy-robot-state-publisher \
+      ros-jazzy-rmw-cyclonedds-cpp \
+      ros-jazzy-cv-bridge \
+      python3-opencv python3-numpy python3-psutil python3-matplotlib python3-yaml \
+      python3-pip python3-venv \
+      libegl1 libegl-mesa0 libgl1-mesa-dri mesa-utils \
+      iproute2 procps \
+    && rm -rf /var/lib/apt/lists/*
+
+# PEP 668: system pip is blocked on Ubuntu 24.04. Inside this throwaway container image we
+# install the few non-apt Python deps system-wide on purpose so ROS entry points see them.
+# (On a developer machine use the venv from docs/INSTALLATION.md C2 instead.)
+RUN pip3 install --no-cache-dir --break-system-packages \
+      "fastapi==0.115.*" "uvicorn[standard]==0.32.*" "pydantic==2.*" "httpx==0.27.*" \
+      "onnxruntime==1.20.*"
+
+ENV PHYSICA_IN_CONTAINER=1
