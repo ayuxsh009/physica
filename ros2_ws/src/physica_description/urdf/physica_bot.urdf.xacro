@@ -1,0 +1,195 @@
+<?xml version="1.0"?>
+<!-- Physica Bot: differential drive, 2 driven wheels + 2 frictionless casters,
+     360° LiDAR, front RGB camera, IMU. Driven through gz_ros2_control. -->
+<robot name="physica_bot" xmlns:xacro="http://www.ros.org/wiki/xacro">
+  <xacro:arg name="controllers_file" default="$(find physica_description)/config/controllers.yaml"/>
+  <xacro:arg name="camera" default="true"/>
+
+  <xacro:property name="base_x" value="0.42"/>
+  <xacro:property name="base_y" value="0.30"/>
+  <xacro:property name="base_z" value="0.12"/>
+  <xacro:property name="base_mass" value="6.0"/>
+  <xacro:property name="wheel_radius" value="0.06"/>
+  <xacro:property name="wheel_width" value="0.04"/>
+  <xacro:property name="wheel_separation" value="0.34"/>
+  <xacro:property name="wheel_mass" value="0.4"/>
+  <xacro:property name="caster_radius" value="0.025"/>
+  <xacro:property name="base_offset_z" value="0.035"/>  <!-- base bottom above wheel axis - r -->
+
+  <xacro:macro name="box_inertia" params="m x y z">
+    <inertia ixx="${m*(y*y+z*z)/12}" ixy="0" ixz="0" iyy="${m*(x*x+z*z)/12}" iyz="0" izz="${m*(x*x+y*y)/12}"/>
+  </xacro:macro>
+  <xacro:macro name="cyl_inertia" params="m r h">
+    <inertia ixx="${m*(3*r*r+h*h)/12}" ixy="0" ixz="0" iyy="${m*(3*r*r+h*h)/12}" iyz="0" izz="${m*r*r/2}"/>
+  </xacro:macro>
+
+  <material name="body"><color rgba="0.15 0.35 0.75 1"/></material>
+  <material name="dark"><color rgba="0.1 0.1 0.1 1"/></material>
+  <material name="grey"><color rgba="0.6 0.6 0.6 1"/></material>
+
+  <!-- base_footprint on the ground, base_link at wheel-axis height -->
+  <link name="base_footprint"/>
+  <joint name="base_footprint_joint" type="fixed">
+    <parent link="base_footprint"/><child link="base_link"/>
+    <origin xyz="0 0 ${wheel_radius}"/>
+  </joint>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 ${base_offset_z + base_z/2 - wheel_radius + 0.025}"/>
+      <geometry><box size="${base_x} ${base_y} ${base_z}"/></geometry>
+      <material name="body"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${base_offset_z + base_z/2 - wheel_radius + 0.025}"/>
+      <geometry><box size="${base_x} ${base_y} ${base_z}"/></geometry>
+    </collision>
+    <inertial>
+      <origin xyz="0 0 ${base_offset_z + base_z/2 - wheel_radius + 0.025}"/>
+      <mass value="${base_mass}"/>
+      <xacro:box_inertia m="${base_mass}" x="${base_x}" y="${base_y}" z="${base_z}"/>
+    </inertial>
+  </link>
+
+  <xacro:macro name="wheel" params="side y">
+    <link name="${side}_wheel">
+      <visual><origin rpy="${pi/2} 0 0"/><geometry><cylinder radius="${wheel_radius}" length="${wheel_width}"/></geometry><material name="dark"/></visual>
+      <!-- Sphere collision: cylinder-plane contacts in Gazebo land on the rim edges, which
+           shrank the effective track width by ~12% (measured). A sphere touches the ground
+           on the wheel's mid-plane, so the kinematic wheel_separation holds. -->
+      <collision><geometry><sphere radius="${wheel_radius}"/></geometry></collision>
+      <inertial><origin rpy="${pi/2} 0 0"/><mass value="${wheel_mass}"/><xacro:cyl_inertia m="${wheel_mass}" r="${wheel_radius}" h="${wheel_width}"/></inertial>
+    </link>
+    <joint name="${side}_wheel_joint" type="continuous">
+      <parent link="base_link"/><child link="${side}_wheel"/>
+      <origin xyz="0 ${y} 0"/><axis xyz="0 1 0"/>
+      <dynamics damping="0.01" friction="0.0"/>
+    </joint>
+    <gazebo reference="${side}_wheel">
+      <mu1>1.2</mu1><mu2>1.2</mu2><kp>1e6</kp><kd>100</kd>
+    </gazebo>
+  </xacro:macro>
+  <xacro:wheel side="left" y="${wheel_separation/2}"/>
+  <xacro:wheel side="right" y="${-wheel_separation/2}"/>
+
+  <xacro:macro name="caster" params="name x">
+    <link name="${name}_caster">
+      <visual><geometry><sphere radius="${caster_radius}"/></geometry><material name="grey"/></visual>
+      <collision><geometry><sphere radius="${caster_radius}"/></geometry></collision>
+      <inertial><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial>
+    </link>
+    <joint name="${name}_caster_joint" type="fixed">
+      <parent link="base_link"/><child link="${name}_caster"/>
+      <!-- 5 mm above the ground plane: the drive wheels carry the load (no slip from load sharing) -->
+      <origin xyz="${x} 0 ${caster_radius - wheel_radius + 0.005}"/>
+    </joint>
+    <gazebo reference="${name}_caster"><mu1>0.0</mu1><mu2>0.0</mu2></gazebo>
+  </xacro:macro>
+  <xacro:caster name="front" x="0.16"/>
+  <xacro:caster name="rear" x="-0.16"/>
+
+  <!-- LiDAR: 360 samples, 10 Hz, 0.12–12 m. lidar_offset_x (0.10) is used by safety_controller. -->
+  <link name="lidar_link">
+    <visual><geometry><cylinder radius="0.035" length="0.04"/></geometry><material name="dark"/></visual>
+    <collision><geometry><cylinder radius="0.035" length="0.04"/></geometry></collision>
+    <inertial><mass value="0.1"/><inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/></inertial>
+  </link>
+  <joint name="lidar_joint" type="fixed">
+    <parent link="base_link"/><child link="lidar_link"/>
+    <origin xyz="0.10 0 0.145"/>
+  </joint>
+  <gazebo reference="lidar_link">
+    <sensor name="lidar" type="gpu_lidar">
+      <topic>scan</topic>
+      <gz_frame_id>lidar_link</gz_frame_id>
+      <update_rate>10</update_rate>
+      <always_on>true</always_on>
+      <visualize>false</visualize>
+      <lidar>
+        <scan><horizontal><samples>360</samples><resolution>1</resolution>
+          <min_angle>-3.14159</min_angle><max_angle>3.14159</max_angle></horizontal></scan>
+        <range><min>0.12</min><max>12.0</max><resolution>0.01</resolution></range>
+        <noise><type>gaussian</type><mean>0.0</mean><stddev>0.005</stddev></noise>
+      </lidar>
+    </sensor>
+  </gazebo>
+
+  <!-- Camera: 320x240 @ 10 Hz, 60° HFOV (kept small: software rendering in containers/CI) -->
+  <xacro:if value="$(arg camera)">
+    <link name="camera_link">
+      <visual><geometry><box size="0.03 0.08 0.03"/></geometry><material name="dark"/></visual>
+      <inertial><mass value="0.05"/><inertia ixx="1e-5" ixy="0" ixz="0" iyy="1e-5" iyz="0" izz="1e-5"/></inertial>
+    </link>
+    <joint name="camera_joint" type="fixed">
+      <parent link="base_link"/><child link="camera_link"/>
+      <origin xyz="0.20 0 0.10"/>
+    </joint>
+    <!-- optical frame: z forward, x right, y down (REP 103) -->
+    <link name="camera_optical_frame"/>
+    <joint name="camera_optical_joint" type="fixed">
+      <parent link="camera_link"/><child link="camera_optical_frame"/>
+      <origin rpy="${-pi/2} 0 ${-pi/2}"/>
+    </joint>
+    <gazebo reference="camera_link">
+      <sensor name="camera" type="camera">
+        <topic>camera/image_raw</topic>
+        <gz_frame_id>camera_optical_frame</gz_frame_id>
+        <update_rate>10</update_rate>
+        <always_on>true</always_on>
+        <camera>
+          <horizontal_fov>1.047</horizontal_fov>
+          <image><width>320</width><height>240</height><format>R8G8B8</format></image>
+          <clip><near>0.05</near><far>30</far></clip>
+          <camera_info_topic>camera/camera_info</camera_info_topic>
+        </camera>
+      </sensor>
+    </gazebo>
+  </xacro:if>
+
+  <!-- IMU -->
+  <link name="imu_link">
+    <inertial><mass value="0.01"/><inertia ixx="1e-6" ixy="0" ixz="0" iyy="1e-6" iyz="0" izz="1e-6"/></inertial>
+  </link>
+  <joint name="imu_joint" type="fixed">
+    <parent link="base_link"/><child link="imu_link"/><origin xyz="0 0 0.05"/>
+  </joint>
+  <gazebo reference="imu_link">
+    <sensor name="imu" type="imu">
+      <topic>imu</topic>
+      <gz_frame_id>imu_link</gz_frame_id>
+      <update_rate>50</update_rate>
+      <always_on>true</always_on>
+    </sensor>
+  </gazebo>
+
+  <!-- ros2_control: our diff_drive_driver commands wheel velocities (PLAN.md decision A2) -->
+  <ros2_control name="GazeboSimSystem" type="system">
+    <hardware><plugin>gz_ros2_control/GazeboSimSystem</plugin></hardware>
+    <xacro:macro name="wheel_iface" params="joint">
+      <joint name="${joint}">
+        <command_interface name="velocity">
+          <param name="min">-15</param><param name="max">15</param>
+        </command_interface>
+        <state_interface name="position"/>
+        <state_interface name="velocity"/>
+      </joint>
+    </xacro:macro>
+    <xacro:wheel_iface joint="left_wheel_joint"/>
+    <xacro:wheel_iface joint="right_wheel_joint"/>
+  </ros2_control>
+
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(arg controllers_file)</parameters>
+    </plugin>
+    <!-- Ground truth for *measuring* navigation error only; never fed to the robot's own estimate. -->
+    <plugin filename="gz-sim-odometry-publisher-system" name="gz::sim::systems::OdometryPublisher">
+      <odom_frame>world</odom_frame>
+      <robot_base_frame>ground_truth_base</robot_base_frame>
+      <odom_publish_frequency>20</odom_publish_frequency>
+      <odom_topic>/model/physica_bot/ground_truth</odom_topic>
+      <tf_topic>/model/physica_bot/ground_truth_tf</tf_topic>
+      <dimensions>2</dimensions>
+    </plugin>
+  </gazebo>
+</robot>
