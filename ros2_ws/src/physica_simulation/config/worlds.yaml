@@ -1,0 +1,5 @@
+# Default spawn pose per world (world frame == map frame == initial odom frame).
+arena:           {x: 0.0,  y: 0.0, yaw: 0.0}
+warehouse:       {x: -8.5, y: 0.0, yaw: 0.0}
+obstacle_course: {x: -7.0, y: 0.0, yaw: 0.0}
+object_tracking: {x: 0.0,  y: 0.0, yaw: 0.0}
