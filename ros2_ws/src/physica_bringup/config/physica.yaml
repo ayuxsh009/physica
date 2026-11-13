@@ -1,0 +1,59 @@
+# Physica runtime parameters. All nodes use sim time for message stamps; every timeout and
+# control loop runs on the monotonic wall clock (PLAN.md decision A10).
+motion_controller:
+  ros__parameters:
+    robot_id: physica_bot_1
+    rate_hz: 50.0
+    telemetry_rate_hz: 10.0
+    metrics_rate_hz: 1.0
+    initial_mode: 0            # 0 IDLE, 1 MANUAL, 2 AUTONOMOUS, 3 EXTERNAL
+    max_linear: 0.5
+    max_angular: 1.5
+    max_linear_accel: 0.8
+    max_linear_decel: 1.5
+    max_angular_accel: 3.0
+    default_command_ttl_s: 0.5
+    max_command_ttl_s: 2.0
+    lookahead: 0.45
+    path_max_speed: 0.35
+    goal_tolerance: 0.2
+    rotate_in_place_angle: 0.9
+    slowdown_distance: 0.6
+    heading_kp: 2.0
+    heading_ki: 0.0
+    heading_kd: 0.1
+
+safety_controller:
+  ros__parameters:
+    rate_hz: 50.0
+    max_linear: 0.5
+    max_angular: 1.5
+    stop_distance: 0.35        # from base_link origin; robot front is at +0.21 m
+    slow_distance: 0.9
+    corridor_half_width: 0.22  # robot half width 0.17 + 5 cm margin
+    min_slow_scale: 0.2
+    lidar_offset_x: 0.10
+    command_timeout_s: 0.5
+    scan_timeout_s: 1.0
+    require_scan: true
+
+diff_drive_driver:
+  ros__parameters:
+    rate_hz: 50.0
+    wheel_separation: 0.34
+    wheel_radius: 0.06
+    max_wheel_speed: 12.0
+    command_timeout_s: 0.3
+    publish_tf: true
+    gyro_weight: 0.98          # heading from IMU gyro (complementary filter); 0 = wheels only
+    imu_timeout_s: 0.2
+
+network_gateway:
+  ros__parameters:
+    bind_address: 127.0.0.1    # localhost only: the protocol has no auth/encryption
+    allow_remote: false
+    tcp_port: 7400
+    max_clients: 8
+    heartbeat_ms: 500
+    session_timeout_ms: 2000
+    max_move_rate_hz: 100.0
