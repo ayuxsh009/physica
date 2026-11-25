@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "physica-backend"
+version = "0.1.0"
+description = "FastAPI backend for the Physica Control Center"
+requires-python = ">=3.10"
+license = {text = "Apache-2.0"}
+dependencies = ["fastapi>=0.110", "uvicorn[standard]>=0.29", "pydantic>=2", "numpy"]
+
+[project.optional-dependencies]
+test = ["pytest", "httpx"]
+
+[tool.setuptools.packages.find]
+include = ["physica_backend*"]
