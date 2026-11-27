@@ -1,0 +1,63 @@
+# Physica CI. Not yet executed on GitHub (no remote configured at the time of writing);
+# the same steps run locally with scripts/ci_local.sh.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  ros:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ros-tooling/setup-ros@v0.7
+        with:
+          required-ros-distributions: jazzy
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            ros-jazzy-ros-gz ros-jazzy-gz-ros2-control ros-jazzy-ros2-control ros-jazzy-ros2-controllers \
+            ros-jazzy-xacro ros-jazzy-robot-state-publisher ros-jazzy-rmw-cyclonedds-cpp \
+            python3-opencv python3-numpy python3-psutil python3-matplotlib python3-yaml python3-pytest \
+            libegl1 libegl-mesa0 libgl1-mesa-dri
+          pip3 install --break-system-packages "fastapi==0.115.*" "uvicorn[standard]==0.32.*" "pydantic==2.*" "httpx==0.27.*"
+      - name: Build
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ros2_ws
+          colcon build --symlink-install --event-handlers console_cohesion+ --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo
+      - name: Test (unit + integration, including headless Gazebo)
+        env:
+          GZ_IP: 127.0.0.1
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ros2_ws
+          colcon test --event-handlers console_direct+ --return-code-on-test-failure
+      - name: Test results
+        if: always()
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          cd ros2_ws && colcon test-result --verbose
+      - name: SDK and backend tests
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          (cd sdk/python && python3 -m pytest -q tests)
+          (cd backend && python3 -m pytest -q tests)
+
+  dashboard:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci
+        working-directory: dashboard
+      - run: npm run build
+        working-directory: dashboard
