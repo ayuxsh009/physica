@@ -94,7 +94,7 @@ export default function Environment({ state: s }: { state: RobotState | null }) 
     // path
     if (s.path.length) {
       ctx.strokeStyle = '#22d3ee'; ctx.lineWidth = 2; ctx.beginPath();
-      const start = s.telemetry ? [s.telemetry.x, s.telemetry.y] : s.path[0];
+      const start = s.path[0];  // the plan as computed (first point = robot position at planning time)
       ctx.moveTo(...toCanvas(start[0], start[1]));
       for (const [x, y] of s.path) ctx.lineTo(...toCanvas(x, y));
       ctx.stroke(); ctx.lineWidth = 1;
