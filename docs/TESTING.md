@@ -38,5 +38,6 @@ Tests are judged on simulator ground truth where possible, not on the robot's ow
 ## CI
 
 `.github/workflows/ci.yml` mirrors `ci_local.sh` (Ubuntu 24.04 runner, `ros-tooling/setup-ros`,
-headless Gazebo with software rendering) plus a dashboard build job. It has **not been run on
-GitHub yet** — there is no remote; only the local equivalent has been executed.
+headless Gazebo with software rendering) plus a dashboard build job. It passes on GitHub
+(Ubuntu 24.04 runner, ~8 min including the Gazebo tests). Failing tests are reported as job
+annotations.

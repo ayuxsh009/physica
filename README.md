@@ -2,6 +2,8 @@
 
 > Bridging Artificial Intelligence and Physical Robotics through Low-Latency Communication and Autonomous Control.
 
+[![ci](https://github.com/ayuxsh009/physica/actions/workflows/ci.yml/badge.svg)](https://github.com/ayuxsh009/physica/actions/workflows/ci.yml)
+
 A simulated differential-drive robot with a C++ control/safety/networking core, Python
 perception and autonomy, a binary TCP/UDP protocol with a Python SDK, a benchmark suite and a
 web control center. ROS 2 Jazzy · Gazebo Harmonic · C++17 · Python 3.12 · FastAPI · React.
@@ -87,7 +89,7 @@ docs/                   architecture, protocol, installation, testing, demos, le
 * YOLOX-Nano runs (16.6 ms/frame) but its detection quality is unverified: the worlds contain
   no COCO objects. Colour detection is what the demos use.
 * No SLAM (maps come from the world files); no frontier exploration.
-* GitHub CI workflow written but not executed (no remote); the local equivalent passes.
+* CI runs on GitHub-hosted runners only (software rendering); no hardware-in-the-loop tests.
 * The dashboard was checked through its API, WebSocket and rendered screenshots, not by a human
   clicking through it.
 * The Gazebo GUI was not tested inside the container (headless only).
