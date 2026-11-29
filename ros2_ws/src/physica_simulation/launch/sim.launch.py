@@ -17,6 +17,15 @@ from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
 
+def gz_partition():
+    """GZ_PARTITION if set; otherwise derived from ROS_DOMAIN_ID ('' = Gazebo default for
+    domain 0, so plain `gz` / `ros2 run ros_gz_sim create` commands work without extra setup)."""
+    if os.environ.get('GZ_PARTITION'):
+        return os.environ['GZ_PARTITION']
+    domain = os.environ.get('ROS_DOMAIN_ID', '0') or '0'
+    return '' if domain == '0' else f'physica_d{domain}'
+
+
 def _setup(context):
     sim_share = get_package_share_directory('physica_simulation')
     desc_share = get_package_share_directory('physica_description')
@@ -47,8 +56,11 @@ def _setup(context):
                         '--controller-manager-timeout', '120'])
         for name in ('joint_state_broadcaster', 'wheel_velocity_controller')
     ]
-    return [
-        # Keep gz-transport on loopback: no multicast on the LAN, no cross-talk between runs.
+    partition = [SetEnvironmentVariable('GZ_PARTITION', gz_partition())] if gz_partition() else []
+    return partition + [
+        # Keep gz-transport on loopback (no multicast on the LAN) and give every ROS domain its
+        # own Gazebo partition: gz-transport ignores ROS_DOMAIN_ID, so two simulations on one
+        # machine otherwise exchange sensor and ground-truth topics (observed).
         SetEnvironmentVariable('GZ_IP', '127.0.0.1'),
         SetEnvironmentVariable('GZ_SIM_RESOURCE_PATH',
                                os.pathsep.join([os.path.join(sim_share, 'worlds'),

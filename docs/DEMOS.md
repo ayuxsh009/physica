@@ -35,6 +35,9 @@ odometry error 6–12 mm.
 
 ## 3. Avoiding an obstacle that is not on the map
 
+(On a ROS domain other than 0, first `export GZ_PARTITION=physica_d$ROS_DOMAIN_ID`: each domain
+gets its own Gazebo partition so parallel simulations do not exchange topics.)
+
 ```bash
 ros2 launch physica_bringup full.launch.py world:=arena
 ros2 run ros_gz_sim create -world arena -name surprise -x 1.8 -y -0.75 -z 0.25 -string \

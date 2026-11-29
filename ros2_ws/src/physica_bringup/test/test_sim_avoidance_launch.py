@@ -67,9 +67,13 @@ class TestAvoidance(unittest.TestCase):
                                    QoSProfile(depth=20, reliability=ReliabilityPolicy.RELIABLE,
                                               durability=DurabilityPolicy.TRANSIENT_LOCAL))
         self.assertTrue(h.wait_for(lambda: h.pose('gt') and h.safety and h.safety.level == 0, 120))
+        env = dict(os.environ)
+        domain = env.get('ROS_DOMAIN_ID', '0') or '0'
+        if not env.get('GZ_PARTITION') and domain != '0':
+            env['GZ_PARTITION'] = f'physica_d{domain}'  # same rule as sim.launch.py
         r = subprocess.run(['ros2', 'run', 'ros_gz_sim', 'create', '-world', 'arena', '-string', BOX_SDF,
                             '-name', 'unmapped_box', '-x', str(BOX[0]), '-y', str(BOX[1]), '-z', '0.25'],
-                           capture_output=True, text=True, timeout=60)
+                           capture_output=True, text=True, timeout=60, env=env)
         self.assertEqual(r.returncode, 0, r.stderr)
         time.sleep(2.0)
 
