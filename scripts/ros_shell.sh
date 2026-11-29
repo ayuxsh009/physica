@@ -26,7 +26,7 @@ tty_flags=(-i)
 INNER='source /opt/ros/jazzy/setup.bash; [ -f ros2_ws/install/setup.bash ] && source ros2_ws/install/setup.bash; if [ $# -eq 0 ]; then exec bash; else exec "$@"; fi'
 
 if [ -z "${PHYSICA_IMAGE:-}" ] && [ "$("$ENGINE" inspect -f '{{.State.Running}}' "$CONTAINER" 2>/dev/null)" = "true" ]; then
-  exec "$ENGINE" exec "${tty_flags[@]}" -w /physica -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-0}" \
+  exec "$ENGINE" exec "${tty_flags[@]}" -w /physica -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-0}" -e PHYSICA_SKIP_SIM_TESTS="${PHYSICA_SKIP_SIM_TESTS:-0}" \
     "$CONTAINER" bash -c "$INNER" bash "$@"
 fi
 
@@ -39,6 +39,6 @@ IMAGE="${PHYSICA_IMAGE:-$DEFAULT_IMAGE}"
 exec "$ENGINE" run --rm "${tty_flags[@]}" \
   --network host --ipc host \
   --security-opt label=disable \
-  -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-0}" \
+  -e ROS_DOMAIN_ID="${ROS_DOMAIN_ID:-0}" -e PHYSICA_SKIP_SIM_TESTS="${PHYSICA_SKIP_SIM_TESTS:-0}" \
   -v "$REPO":/physica -w /physica \
   "$IMAGE" bash -c "$INNER" bash "$@"
