@@ -14,31 +14,32 @@ making, motion control, a hard safety layer, a low-latency network protocol, a w
 center and a benchmark suite. It runs against a simulated differential-drive robot in Gazebo
 and is built so that every link from *sensor* to *wheel* is tested and measured.
 
-![Live Environment view of the Control Center](docs/images/dashboard_env.png)
+![Autonomous navigation across the warehouse, seen in the Control Center](docs/images/warehouse_nav_env.png)
 
 ---
 
 ## Table of contents
 
 1. [What it is for](#what-it-is-for)
-2. [Features](#features)
-3. [Architecture](#architecture)
-4. [Measured performance](#measured-performance)
-5. [Requirements](#requirements)
-6. [Installation](#installation)
-7. [Running](#running)
-8. [Using the Control Center](#using-the-control-center)
-9. [Command-line usage](#command-line-usage)
-10. [Python SDK (no ROS needed)](#python-sdk-no-ros-needed)
-11. [Testing](#testing)
-12. [Benchmarks](#benchmarks)
-13. [Configuration](#configuration)
-14. [Project structure](#project-structure)
-15. [ROS interfaces](#ros-interfaces)
-16. [Troubleshooting](#troubleshooting)
-17. [Limitations and roadmap](#limitations-and-roadmap)
-18. [Documentation](#documentation)
-19. [License](#license)
+2. [Screenshots](#screenshots)
+3. [Features](#features)
+4. [Architecture](#architecture)
+5. [Measured performance](#measured-performance)
+6. [Requirements](#requirements)
+7. [Installation](#installation)
+8. [Running](#running)
+9. [Using the Control Center](#using-the-control-center)
+10. [Command-line usage](#command-line-usage)
+11. [Python SDK (no ROS needed)](#python-sdk-no-ros-needed)
+12. [Testing](#testing)
+13. [Benchmarks](#benchmarks)
+14. [Configuration](#configuration)
+15. [Project structure](#project-structure)
+16. [ROS interfaces](#ros-interfaces)
+17. [Troubleshooting](#troubleshooting)
+18. [Limitations and roadmap](#limitations-and-roadmap)
+19. [Documentation](#documentation)
+20. [License](#license)
 
 ---
 
@@ -54,6 +55,47 @@ and is built so that every link from *sensor* to *wheel* is tested and measured.
   exercises and the real bugs found while building it.
 * **Path to hardware**: control and safety are simulator-independent C++ libraries; a physical
   robot needs a new driver node, not a rewrite.
+
+## Screenshots
+
+All screenshots are from the real stack: Gazebo (headless) → ROS 2 nodes → FastAPI → browser.
+
+### Autonomous navigation (warehouse)
+The A* plan (cyan) runs through the aisles; LiDAR returns (red dots) line up with the shelves;
+the robot's own odometry estimate and the simulator's ground truth overlap.
+
+| Live map | Overview |
+|---|---|
+| ![navigation map](docs/images/warehouse_nav_env.png) | ![navigation overview](docs/images/warehouse_nav_overview.png) |
+
+### Following a coloured target (arena)
+The camera detector finds the red cylinder (1.6 ms/frame) and fuses its distance from the
+LiDAR; the robot searches, then tracks and approaches it.
+
+| Camera + controls | Detection on the map |
+|---|---|
+| ![follow red camera](docs/images/follow_red_control.png) | ![follow red map](docs/images/follow_red_env.png) |
+
+### Safety layer
+Left: driving straight at an obstacle in manual mode — the safety controller holds the robot
+0.34 m away (`obstacle_front_blocked`) while the operator keeps pressing forward. Right: the
+latched emergency stop; nothing moves until someone types `RESET`.
+
+| Obstacle blocked | Emergency stop latched |
+|---|---|
+| ![blocked](docs/images/safety_blocked_overview.png) | ![estop](docs/images/estop_overview.png) |
+
+### Performance, logs and architecture
+
+| Performance | Logs |
+|---|---|
+| ![performance](docs/images/warehouse_nav_perf.png) | ![logs](docs/images/estop_logs.png) |
+
+| Robot control (idle) | Architecture page |
+|---|---|
+| ![control](docs/images/dashboard_control.png) | ![architecture](docs/images/dashboard_arch.png) |
+
+Benchmark plots are in [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md).
 
 ## Features
 
@@ -410,6 +452,7 @@ docs/                   architecture, protocol, installation, testing, demos, be
 | Robot does not move when driving | select **MANUAL** mode; check that E-STOP is not latched |
 | Robot does not move after RESET | the mode returns to IDLE after a reset — select a mode again |
 | Odd latencies, duplicate nodes | leftovers from a previous run: `scripts/stop_sim.sh`; use separate `ROS_DOMAIN_ID`s |
+| Two simulations at once | give each its own `ROS_DOMAIN_ID`; the launch file then also gives Gazebo its own partition (`physica_d<id>`) — Gazebo's transport ignores ROS domains |
 | Gazebo GUI black / crashes | run with `headless:=true` and use the dashboard |
 | `podman build` fails with "no space left" | free ~10 GB or use a data partition (INSTALLATION.md Part F) |
 | Container commands fail after reboot | `scripts/dev_container.sh` (and mount the data partition if used) |
