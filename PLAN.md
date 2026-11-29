@@ -2,7 +2,7 @@
 
 > Bridging Artificial Intelligence and Physical Robotics through Low-Latency Communication and Autonomous Control.
 
-Repository: `physica-robotics` · License: Apache-2.0 (proposed) · Status: **Phase 0 — awaiting approval**
+Repository: `physica-robotics` · License: Apache-2.0 (proposed) · Status: **Phases 0–8 implemented** — see §7
 
 This document is the single source of truth for scope, architecture, interfaces and progress.
 Every status marker below reflects what has actually been built and verified — nothing more.
@@ -35,6 +35,13 @@ H: has 140 GB free. **The WSL distro must be installed on H:** (see `docs/INSTAL
 **Update:** the owner has a **native Ubuntu dual-boot** on this machine. That is now the **primary development
 environment** (best performance, no WSLg graphics issues, real NVIDIA driver). WSL2 instructions remain as an
 alternative. Ubuntu version still to be confirmed. It must be 24.04 for ROS 2 Jazzy.
+
+**Update 2026-11-04 (Phase 1):** the Linux dev host is actually **Fedora 44** (kernel 7.1, GCC 16, Python 3.14,
+CMake 4.3, Node 22.22, podman 5.8), not Ubuntu 24.04. ROS 2 Jazzy has no supported Fedora packages, so all ROS work
+runs in the official **`ros:jazzy-ros-base` (Ubuntu 24.04) container via rootless podman**, with the repo
+bind-mounted (`scripts/ros_shell.sh`). Root filesystem has **only 7.5 GB free** (see R14). An unmounted 50 GB ext4
+partition labelled `root` exists (`nvme1n1p8`) — possibly the planned Ubuntu install; unverified.
+The repo currently lives at `~/Desktop/Physica` (ext4), not `~/physica-robotics`.
 
 ### Consequences
 
@@ -298,15 +305,20 @@ uint32 window_samples
 
 | Phase | Scope | Exit criteria (summary) | Status |
 |---|---|---|---|
-| 0 | Planning, environment, setup docs | `PLAN.md`, `docs/INSTALLATION.md`, approved by owner | 🟡 awaiting approval |
-| 1 | Repo init, workspace, `physica_interfaces`, C++ ↔ Python pub/sub | `colcon build` clean; Python publishes `RobotCommand`, C++ receives it; tests pass | ⬜ |
-| 2 | URDF, 4 worlds, `physica_control`, `physica_safety`, odometry | Robot moves in Gazebo from C++ commands; e-stop + watchdog tested; loop jitter measured | ⬜ |
-| 3 | Perception (CV + ONNX), LiDAR, FSM, A*, autonomy integration | Robot navigates to a goal in the warehouse via A* + FollowPath; follows a colored target | ⬜ |
-| 4 | TCP/UDP gateway, Python SDK, arbitration | External client drives robot; telemetry received; disconnect stops robot | ⬜ |
-| 5 | Benchmarks (8 scenarios), reports | CSV/JSON/MD/PNG produced from real runs | ⬜ |
-| 6 | FastAPI + React dashboard | Dashboard shows live telemetry and drives the robot | ⬜ |
-| 7 | Integration tests, failure tests, CI | CI green on real runs; failing tests not masked | ⬜ |
-| 8 | Docs, learning guide, demos, release | All docs complete; claims match verified features | ⬜ |
+| 0 | Planning, environment, setup docs | `PLAN.md`, `docs/INSTALLATION.md`, approved by owner | ✅ |
+| 1 | Repo init, workspace, `physica_interfaces`, C++ ↔ Python pub/sub | `colcon build` clean; Python publishes `RobotCommand`, C++ receives it; tests pass | ✅ |
+| 2 | URDF, 4 worlds, `physica_control`, `physica_safety`, odometry | Robot moves in Gazebo from C++ commands; e-stop + watchdog tested; loop jitter measured | ✅ |
+| 3 | Perception (CV + ONNX), LiDAR, FSM, A*, autonomy integration | Robot navigates to a goal in the warehouse via A* + FollowPath; follows a colored target | ✅ (ONNX quality 🟡) |
+| 4 | TCP/UDP gateway, Python SDK, arbitration | External client drives robot; telemetry received; disconnect stops robot | ✅ |
+| 5 | Benchmarks (8 scenarios), reports | CSV/JSON/MD/PNG produced from real runs | ✅ `docs/BENCHMARKS.md` |
+| 6 | FastAPI + React dashboard | Dashboard shows live telemetry and drives the robot | ✅ (browser interaction 🟡) |
+| 7 | Integration tests, failure tests, CI | CI green on real runs; failing tests not masked | ✅ local CI passes; GitHub workflow added |
+| 8 | Docs, learning guide, demos, release | All docs complete; claims match verified features | ✅ |
+
+**Interface changes made during implementation** (all backward-compatible additions):
+`PerformanceMetrics` + `control_loop_jitter_p99_ms`, `control_loop_jitter_max_ms`,
+`control_loop_overruns`; protocol message `SET_MODE` (13); MOVE flag bit 0 = ACK requested.
+Design changes are listed in `docs/ARCHITECTURE.md` → "Deviations from PLAN.md".
 
 Each phase ends with: file list, explanation, build/run commands, real test results, known issues, updated
 `PLAN.md` and `CHANGELOG.md`, and a stop for approval.
@@ -347,14 +359,18 @@ Each phase ends with: file list, explanation, build/run commands, real test resu
 | R3 | Gazebo GUI (Ogre2) on WSLg with hybrid AMD+NVIDIA GPU can crash or render black | No GUI | Headless mode (`gz sim -s --headless-rendering`); fallbacks `LIBGL_ALWAYS_SOFTWARE=1`, `--render-engine ogre`; RViz/dashboard for visualization |
 | R4 | `gz_ros2_control` timing / controller spawn races under WSL | Robot doesn't move | Launch ordering with event handlers; fallback to Gazebo `DiffDrive` plugin (documented trade-off) |
 | R5 | PEP 668 blocks `pip install` into system Python 3.12 | onnxruntime/FastAPI install fails | venv with `--system-site-packages`; ROS Python entry points use `/usr/bin/env python3` shebang |
-| R6 | COCO-trained detector may not recognize low-poly Gazebo meshes | Weak AI detections | Use realistic Fuel models (person, chair, bottle); classical CV is the reliable path for Demo 2; report real detection quality |
+| R6 | COCO-trained detector may not recognize low-poly Gazebo meshes | Weak AI detections | **Materialised**: worlds contain no COCO objects; ONNX pipeline verified for loading/speed only; classical CV used for demos |
 | R7 | Camera sensors need rendering even headless; EGL may be unavailable in WSL | No camera data headless | Test early in Phase 2; fallback: Mesa software EGL; LiDAR-only autonomy still works |
 | R8 | WSL2 is not a real-time OS; scheduler jitter from Windows host | Larger loop jitter | Measure and report honestly; no real-time claims |
 | R9 | Sim slower than real-time on a laptop (real-time factor < 1) | Timeouts misfire | Watchdog timeouts in wall time but configurable; report RTF in benchmarks |
 | R10 | Windows Node 20.18 too old for Vite 7 | Frontend build fails on Windows | Node 22 LTS via nvm inside WSL |
 | R11 | ROS topics have no access control (without SROS2) | A rogue node could publish to `/physica/cmd_vel/safe` | Documented limitation; driver checks publisher count and warns if >1 |
 | R12 | WSL2 NAT networking: Windows browser → WSL services | Dashboard unreachable | WSL forwards `localhost` by default; optionally `networkingMode=mirrored` |
-| R13 | YOLOv8 is AGPL-3.0 | License conflict | Use YOLOX-Nano (Apache-2.0) |
+| R13 | YOLOv8 is AGPL-3.0 | License conflict | Use YOLOX-Nano (Apache-2.0) ✅ |
+| R16 | `use_sim_time` makes every rclpy node process Gazebo's 250 Hz `/clock` | ~1 CPU core per Python node (measured) | Python nodes on wall time; C++ nodes keep sim time ✅ |
+| R17 | Concurrent experiments on one `ROS_DOMAIN_ID` cross-talk | Corrupted measurements (happened once) | Separate domains per run; `ci_local.sh` uses 77 ✅ |
+| R14 | Fedora root FS has 7.5 GB free; Gazebo + `ros-jazzy-ros-gz` image adds ~3–5 GB | Phase 2 image build/pull may fill the disk | **Materialised**: `podman build` ran out of space while committing; deps installed into a long-lived container instead (`scripts/dev_container.sh`); ~3.5 GB left. Mounting `nvme1n1p8` needs root (owner action) |
+| R15 | Host is Fedora 44, ROS 2 Jazzy runs in a container | Gazebo GUI needs X11/Wayland + GPU passthrough into the container | Phase 2: headless Gazebo first; GUI via `--device /dev/dri` + Wayland/X11 socket mount; NVIDIA via CDI if needed |
 
 ---
 
