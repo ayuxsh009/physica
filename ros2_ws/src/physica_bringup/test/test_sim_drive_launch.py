@@ -112,6 +112,10 @@ class TestSimDrive(unittest.TestCase):
         self.assertTrue(h.safety.estop_latched)
         h.streaming = None
         self.assertTrue(h.call(h.reset_cli, ResetRobot.Request(clear_estop=True, confirmation='RESET')).success)
+        # motion_controller learns about the reset from the (latched) safety status topic; wait for
+        # the cleared status like any operator UI would before selecting a mode again.
+        self.assertTrue(h.wait_for(lambda: not h.safety.estop_latched, 5), 'e-stop status not cleared')
+        time.sleep(0.2)
         self.assertTrue(h.set_mode(SetControlMode.Request.MODE_MANUAL).success)
         h.streaming = ('manual', -0.2, 0.0)
         self.assertTrue(h.wait_for(lambda: h.pose('gt')[0] < x2 - 0.1, 10), 'no control after reset')
