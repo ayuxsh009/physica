@@ -15,10 +15,6 @@ import time
 import unittest
 
 import launch
-import pytest as _pytest
-
-if os.environ.get('PHYSICA_SKIP_SIM_TESTS') == '1':
-    _pytest.skip('Gazebo tests disabled (PHYSICA_SKIP_SIM_TESTS=1)', allow_module_level=True)
 import launch_testing
 import launch_testing.actions
 import pytest

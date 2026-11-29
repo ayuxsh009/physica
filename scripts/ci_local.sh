@@ -11,7 +11,11 @@ cd "$REPO/ros2_ws"
 colcon build --symlink-install --cmake-args -DCMAKE_BUILD_TYPE=RelWithDebInfo 2>&1 | tail -3
 source install/setup.bash
 rm -rf build/*/test_results build/*/pytest.xml
-colcon test --event-handlers console_cohesion+ > "$REPO/ros2_ws/log/ci_test_output.log" 2>&1 || true
+PYTEST_ARGS=()
+# Gazebo tests are the test_sim_* launch tests; deselect them by name (a module-level skip
+# would abort collection of the whole package).
+[ "${PHYSICA_SKIP_SIM_TESTS:-0}" = "1" ] && PYTEST_ARGS=(--pytest-args -k "not test_sim_")
+colcon test --event-handlers console_cohesion+ "${PYTEST_ARGS[@]}" > "$REPO/ros2_ws/log/ci_test_output.log" 2>&1 || true
 "$REPO/scripts/stop_sim.sh"
 colcon test-result --verbose | tail -25
 RESULT=$(colcon test-result | tail -1)
