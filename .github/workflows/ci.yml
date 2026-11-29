@@ -36,6 +36,7 @@ jobs:
         run: |
           source /opt/ros/jazzy/setup.bash
           cd ros2_ws
+          source install/setup.bash
           colcon test --event-handlers console_direct+ --return-code-on-test-failure
       - name: Test results
         if: always()
