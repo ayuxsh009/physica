@@ -6,6 +6,12 @@
 # in temporary space; on the low-disk dev machine that failed. Installing into a running
 # container avoids the commit. CI uses docker/Containerfile.
 set -euo pipefail
+# Optional separate podman store (e.g. on a data partition): used when the config exists.
+# See docs/INSTALLATION.md, Part F.
+PHYSICA_STORAGE_CONF="${PHYSICA_STORAGE_CONF:-$HOME/.config/physica/storage.conf}"
+if [ -f "$PHYSICA_STORAGE_CONF" ]; then
+  export CONTAINERS_STORAGE_CONF="$PHYSICA_STORAGE_CONF"
+fi
 ENGINE="${CONTAINER_ENGINE:-$(command -v podman || command -v docker)}"
 NAME="${PHYSICA_CONTAINER:-physica-dev}"
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -13,6 +19,14 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 if "$ENGINE" container exists "$NAME" 2>/dev/null; then
   "$ENGINE" start "$NAME" >/dev/null
   echo "$NAME started"
+  exit 0
+fi
+IMAGE=localhost/physica-dev:jazzy
+if "$ENGINE" image exists "$IMAGE" 2>/dev/null; then
+  # Prebuilt image (podman build -t localhost/physica-dev:jazzy -f docker/Containerfile docker/)
+  "$ENGINE" run -d --name "$NAME" --network host --ipc host --security-opt label=disable \
+    -v "$REPO":/physica -w /physica "$IMAGE" sleep infinity
+  echo "$NAME ready (from $IMAGE)"
   exit 0
 fi
 "$ENGINE" run -d --name "$NAME" --network host --ipc host --security-opt label=disable \

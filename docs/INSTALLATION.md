@@ -244,6 +244,32 @@ temporary space; on the development machine (7.5 GB free) it failed with "no spa
 device". Installing into a running container avoids the commit. `docker/Containerfile` is kept for
 machines (and CI) with enough disk.
 
+### Optional: keep Physica's containers on a separate data partition
+
+The image is ~3.8 GB. To keep it off a full system disk, give Physica its own podman store.
+`ros_shell.sh` and `dev_container.sh` use it automatically when
+`~/.config/physica/storage.conf` exists; other projects keep the default store.
+
+1. Create a directory you own on the data partition, e.g. `/mnt/data/physica-data`, with
+   subdirectories `containers` and `tmp`.
+2. Write `~/.config/physica/storage.conf`:
+   ```ini
+   [storage]
+   driver = "overlay"
+   graphroot = "/mnt/data/physica-data/containers"
+   runroot = "/run/user/1000/physica-containers"
+   ```
+3. Build the image there and create the container:
+   ```bash
+   export CONTAINERS_STORAGE_CONF=~/.config/physica/storage.conf TMPDIR=/mnt/data/physica-data/tmp
+   podman build -t localhost/physica-dev:jazzy -f docker/Containerfile docker/   # ~10 min
+   scripts/dev_container.sh          # creates physica-dev from the image
+   ```
+
+The partition must be mounted before using the scripts. A partition opened in the file manager
+(`/run/media/...`) is unmounted at logout; for a permanent mount add an `/etc/fstab` line such as
+`UUID=<uuid> /mnt/data ext4 defaults,nofail 0 2`.
+
 The container uses host networking (DDS discovery, ports 7400/8000 reachable from the host
 browser) and disables SELinux relabelling of the checkout. Build artefacts in
 `ros2_ws/{build,install,log}` are owned by your user (rootless podman maps container root to you).

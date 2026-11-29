@@ -11,6 +11,12 @@
 set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# Optional separate podman store (e.g. on a data partition): used when the config exists.
+# See docs/INSTALLATION.md, Part F.
+PHYSICA_STORAGE_CONF="${PHYSICA_STORAGE_CONF:-$HOME/.config/physica/storage.conf}"
+if [ -f "$PHYSICA_STORAGE_CONF" ]; then
+  export CONTAINERS_STORAGE_CONF="$PHYSICA_STORAGE_CONF"
+fi
 ENGINE="${CONTAINER_ENGINE:-$(command -v podman || command -v docker)}"
 CONTAINER="${PHYSICA_CONTAINER:-physica-dev}"
 
